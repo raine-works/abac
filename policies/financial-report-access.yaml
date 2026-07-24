@@ -1,0 +1,53 @@
+id: financial-report-policy
+name: Multi-Tenant Financial Audit Policy
+description: Rules controlling financial export and view access across multi-tenant organizations.
+priority: 150
+combiningAlgorithm: deny-overrides
+
+target:
+  resourceType: financial_report
+  action:
+    - read
+    - export
+    - audit
+
+rules:
+  - id: deny-different-tenant
+    name: Multi-Tenant Isolation Rule
+    description: Strict tenant boundary enforcement.
+    effect: DENY
+    condition:
+      attribute: subject.tenantId
+      operator: notEquals
+      targetAttribute: resource.tenantId
+
+  - id: allow-finance-auditor-export
+    name: Senior Auditor Export
+    description: CFO or Senior Finance roles can export report if approved.
+    effect: ALLOW
+    condition:
+      allOf:
+        - attribute: subject.roles
+          operator: containsAny
+          value:
+            - CFO
+            - SENIOR_AUDITOR
+            - FINANCE_LEAD
+        - attribute: resource.status
+          operator: in
+          value:
+            - APPROVED
+            - FINALIZED
+
+  - id: allow-finance-team-read
+    name: Finance Team Internal Read
+    description: Members of Finance team can view draft reports for their department.
+    effect: ALLOW
+    condition:
+      allOf:
+        - attribute: subject.department
+          operator: equals
+          value: Finance
+        - attribute: action
+          operator: equals
+          value: read

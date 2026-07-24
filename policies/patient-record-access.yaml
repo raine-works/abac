@@ -1,0 +1,60 @@
+id: patient-record-policy
+name: HIPAA Healthcare Patient Record Policy
+description: Enforces HIPAA compliance rules for accessing confidential Electronic Health Records (EHR).
+priority: 200
+combiningAlgorithm: deny-overrides
+
+target:
+  resourceType: patient_record
+  action:
+    - read
+    - update
+    - export
+
+rules:
+  - id: allow-emergency-override
+    name: Emergency ER Override
+    description: Allows immediate access during emergency life-threat situations with active audit logging.
+    effect: ALLOW
+    condition:
+      attribute: environment.isEmergencyMode
+      operator: equals
+      value: true
+
+  - id: allow-attending-physician
+    name: Assigned Physician Access
+    description: Primary care doctor assigned to patient has full access.
+    effect: ALLOW
+    condition:
+      allOf:
+        - attribute: subject.roles
+          operator: contains
+          value: DOCTOR
+        - attribute: subject.id
+          operator: equalsAttribute
+          targetAttribute: resource.assignedDoctorId
+
+  - id: allow-department-nurse-read
+    name: Hospital Unit Staff Read
+    description: Nurses in the same hospital unit can view patient chart.
+    effect: ALLOW
+    condition:
+      allOf:
+        - attribute: subject.roles
+          operator: contains
+          value: NURSE
+        - attribute: subject.department
+          operator: equalsAttribute
+          targetAttribute: resource.department
+        - attribute: action
+          operator: equals
+          value: read
+
+  - id: deny-cross-tenant-patient-data
+    name: Block Cross-Hospital Data Access
+    description: Prevents viewing patient records belonging to a different hospital tenant.
+    effect: DENY
+    condition:
+      attribute: subject.tenantId
+      operator: notEquals
+      targetAttribute: resource.tenantId

@@ -1,0 +1,53 @@
+id: document-access-policy
+name: Enterprise Document Access Policy
+description: Rules governing access to corporate documents based on department, clearance, ownership, and network location.
+priority: 100
+combiningAlgorithm: deny-overrides
+
+target:
+  resourceType: document
+  action:
+    - read
+    - write
+    - edit
+    - delete
+
+rules:
+  - id: deny-untrusted-network-top-secret
+    name: Block Top Secret outside Office Network
+    description: High security documents require office network connection and MFA.
+    effect: DENY
+    condition:
+      allOf:
+        - attribute: resource.classification
+          operator: equals
+          value: TOP_SECRET
+        - anyOf:
+            - attribute: environment.isOfficeNetwork
+              operator: equals
+              value: false
+            - attribute: environment.mfaVerified
+              operator: equals
+              value: false
+
+  - id: allow-document-owner
+    name: Document Owner Full Access
+    description: Document creator/owner can access their own document regardless of department.
+    effect: ALLOW
+    condition:
+      attribute: subject.id
+      operator: equalsAttribute
+      targetAttribute: resource.ownerId
+
+  - id: allow-clearance-department-match
+    name: Department Clearance Match
+    description: Staff with sufficient clearance level can access department documents.
+    effect: ALLOW
+    condition:
+      allOf:
+        - attribute: subject.department
+          operator: equalsAttribute
+          targetAttribute: resource.department
+        - attribute: subject.clearanceLevel
+          operator: greaterThanOrEqual
+          targetAttribute: resource.classificationLevel
